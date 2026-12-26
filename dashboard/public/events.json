@@ -1,0 +1,12 @@
+[
+ {"id":1,"ago":200,"zone":"zone2","engine":"baseline","from_stage":0,"to_stage":3,"reason":"any sensor elevated"},
+ {"id":2,"ago":194,"zone":"zone2","engine":"baseline","from_stage":3,"to_stage":0,"reason":"nothing elevated"},
+ {"id":3,"ago":70,"zone":"zone4","engine":"staged","from_stage":0,"to_stage":2,"reason":"2 sensor types elevated together"},
+ {"id":4,"ago":70,"zone":"zone4","engine":"baseline","from_stage":0,"to_stage":3,"reason":"any sensor elevated"},
+ {"id":5,"ago":60,"zone":"zone4","engine":"staged","from_stage":2,"to_stage":3,"reason":"sustained and 2 sensor types elevated"},
+ {"id":6,"ago":45,"zone":"zone3","engine":"staged","from_stage":0,"to_stage":1,"reason":"one sensor type elevated, not sustained"},
+ {"id":7,"ago":45,"zone":"zone3","engine":"baseline","from_stage":0,"to_stage":3,"reason":"any sensor elevated"},
+ {"id":8,"ago":35,"zone":"zone3","engine":"staged","from_stage":1,"to_stage":2,"reason":"one sensor type sustained 10 s"},
+ {"id":9,"ago":30,"zone":"zone2","engine":"staged","from_stage":0,"to_stage":1,"reason":"one sensor type elevated, not sustained"},
+ {"id":10,"ago":30,"zone":"zone2","engine":"baseline","from_stage":0,"to_stage":3,"reason":"any sensor elevated"}
+]

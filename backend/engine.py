@@ -27,6 +27,7 @@ class Zone:
     label: str = None
     scenario_start_ts: int = None
     score: int = 0
+    heard: bool = False           # False until the zone sends a real message
 
 
 class Engine:
@@ -100,7 +101,7 @@ class Engine:
         z.simulated = bool(msg.get("simulated"))
         z.scenario, z.label = msg.get("scenario"), msg.get("label")
         z.scenario_start_ts = msg.get("scenario_start_ts")
-        z.last_ts = ts
+        z.last_ts, z.heard = ts, True
         z.silent = False                                   # a message ends silence
         el = {k for k in TYPES if msg["elevated"].get(k)}
         for k in TYPES:                                    # track continuous elevation
@@ -134,6 +135,6 @@ class Engine:
         res = [{"zone": z.zone, "stage": z.stage, "baseline_stage": z.baseline_stage,
                 "elevated_types": sorted(z.elevated) + (["silence"] if z.silent else []),
                 "score": z.score, "last_seen_ts": z.last_ts, "silent": z.silent,
-                "simulated": z.simulated, "override": z.override}
+                "simulated": z.simulated, "override": z.override, "heard": z.heard}
                for z in self.zones.values()]
         return sorted(res, key=lambda d: d["zone"])

@@ -1,9 +1,9 @@
-PART C: Officer dashboard (owner: Irfan Ahmed)
+Officer dashboard (Part C), React + Vite
 
-React (Vite) dashboard: zone cards coloured by stage, baseline stage shown alongside, event timeline, override buttons, and a Pipeline Health panel (ingestion /stats, engine /health, alert /alerts).
+Zone cards with staged and baseline stage, override buttons with confirmation, event timeline, alert log and
+pipeline health. Uses the engine WebSocket and falls back to polling. Without `VITE_ENGINE_URL` it shows sample data.
 
-Milestones:
-- [ ] C3 dashboard built against fake zones.json
-- [ ] C4 connected to live services and deployed on Vercel
+    npm install
+    npm run dev
 
-Copy `.env.example` to `.env` to run locally.
+Deployment: `docs/SETUP.md`.

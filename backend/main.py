@@ -1,12 +1,12 @@
 """SentinelCascade decision engine service (Part B).
 Receives POST /ingest from the ingestion service, runs the staged and baseline engines,
 exposes /zones /events /override /ws and calls the alert service on Stage 2 and 3."""
-import os, time, asyncio, threading, logging
+import os, time, asyncio, threading, logging, hmac
 from contextlib import asynccontextmanager
 from typing import Literal
 
 import requests
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, Header, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -19,6 +19,8 @@ logging.basicConfig(level=logging.INFO)
 
 ALERT_URL = os.getenv("ALERT_URL", "").rstrip("/")          # e.g. https://sential-alert-service.onrender.com
 DATABASE_URL = os.getenv("DATABASE_URL", "")                # optional: Supabase Postgres for the events table
+ALERT_API_KEY = os.getenv("ALERT_API_KEY", "")              # sent to the alert service
+OFFICER_KEY = os.getenv("OFFICER_KEY", "")                  # if set, /override requires it
 
 engine = Engine()
 lock = threading.Lock()
@@ -32,11 +34,17 @@ def send_alert(ev):
         return
     text = ("SentinelCascade FULL ALERT in %s: take protective action." if ev["to_stage"] == 3
             else "SentinelCascade WARNING in %s: officials please verify.") % ev["zone"]
-    try:
-        requests.post(ALERT_URL + "/alert", timeout=3,
-                      json={"zone": ev["zone"], "stage": ev["to_stage"], "message": text, "ts": ev["ts"]}).raise_for_status()
-    except Exception as e:
-        log.warning("alert call failed: %s", e)
+    body = {"zone": ev["zone"], "stage": ev["to_stage"], "message": text, "ts": ev["ts"]}
+    headers = {"X-API-Key": ALERT_API_KEY} if ALERT_API_KEY else {}
+    # a sleeping free Render service needs up to a minute to wake, so retry with a long timeout
+    # (runs in its own thread; the alert service ignores repeats of the same zone/stage/ts)
+    for attempt, pause in enumerate((2, 10, 0), 1):
+        try:
+            requests.post(ALERT_URL + "/alert", json=body, headers=headers, timeout=30).raise_for_status()
+            return
+        except Exception as e:
+            log.warning("alert call %d failed: %s", attempt, e)
+            time.sleep(pause)
 
 
 def store_event(ev):
@@ -130,7 +138,9 @@ def events(limit: int = 100):
 
 
 @app.post("/override")
-async def override(o: Override):
+async def override(o: Override, x_officer_key: str = Header(default="")):
+    if OFFICER_KEY and not hmac.compare_digest(x_officer_key.encode(), OFFICER_KEY.encode()):
+        raise HTTPException(status_code=401, detail="wrong or missing officer key")
     with lock:
         evs = engine.set_override(o.zone, o.action, int(time.time()))
     side_effects(evs)

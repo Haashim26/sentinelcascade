@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from mqtt_client import start_mqtt, stop_mqtt
 from stats import get_stats
 app = FastAPI(
@@ -6,6 +7,8 @@ app = FastAPI(
     description="Receives, validates and stores MQTT sensor messages",
     version="1.0.0"
 )
+# lets the dashboard (another website) read /health and /stats
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 mqtt_client = None
 
@@ -50,4 +53,4 @@ def home():
 
 @app.get("/stats")
 def statistics():
-    return get_stats()
+    return get_stats()

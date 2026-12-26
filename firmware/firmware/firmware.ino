@@ -1,6 +1,23 @@
 #include <Wire.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+#include <time.h>
+#include "secrets.h"
+
+const char* BROKER = "broker.hivemq.com";
+const int   PORT   = 1883;
+const char* TOPIC  = "sentinel-4821/zone/zone1/data";
+WiFiClient net;
+PubSubClient mqtt(net);
+unsigned long lastSendMs = 0, lastBeatMs = 0;
+unsigned long lastWifiAttemptMs = 0;
+unsigned long lastMqttAttemptMs = 0;
+
+const unsigned long WIFI_RETRY_MS = 10000;
+const unsigned long MQTT_RETRY_MS = 5000;
 
 // ---------- pins ----------
 const int RAIN_PIN = 35, TEMP_PIN = 4, BUTTON_PIN = 18;
@@ -52,6 +69,91 @@ float readShake() {                       // MPU6050 change in total strength
   return s;
 }
 
+// Reconnect Wi-Fi without repeatedly calling WiFi.begin()
+void connectWifi() {
+
+  if (WiFi.status() == WL_CONNECTED) {
+    return;
+  }
+
+  if (millis() - lastWifiAttemptMs >= WIFI_RETRY_MS) {
+
+    Serial.println("Retrying WiFi connection...");
+
+    lastWifiAttemptMs = millis();
+
+    WiFi.reconnect();
+  }
+}
+
+
+// Connect to MQTT periodically
+void connectMqtt() {
+
+  if (WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+
+  if (mqtt.connected()) {
+    return;
+  }
+
+  if (millis() - lastMqttAttemptMs >= MQTT_RETRY_MS) {
+
+    Serial.println("Connecting to MQTT...");
+
+    lastMqttAttemptMs = millis();
+
+    String id = "sentinel-node1-" + String(random(0xffff), HEX);
+
+    if (mqtt.connect(id.c_str())) {
+      Serial.println("MQTT connected!");
+    } else {
+      Serial.print("MQTT connection failed. State: ");
+      Serial.println(mqtt.state());
+    }
+  }
+}
+
+void publishMessage(const char* type, int vib, float temp, int rain,
+                    bool vEl, bool tEl, bool rEl, bool button) {
+  time_t now = time(nullptr);
+  if (now < 1700000000) return;            // clock not synced yet
+  JsonDocument doc;                        // ArduinoJson v7
+  doc["type"] = type;
+  doc["zone"] = "zone1";
+  doc["node"] = "node1";
+  doc["ts"] = (long)now;
+  doc["vibration"] = vib;
+  doc["temp_c"] = round(temp * 10) / 10.0;
+  doc["rain"] = rain;
+  JsonObject el = doc["elevated"].to<JsonObject>();
+  el["vibration"] = vEl;
+  el["temp"] = tEl;
+  el["rain"] = rEl;
+  doc["button"] = button;
+  doc["simulated"] = false;
+  doc["scenario"] = nullptr;               // null on the real node
+  doc["label"] = nullptr;
+  doc["scenario_start_ts"] = nullptr;
+  char buf[400];
+  size_t n = serializeJson(doc, buf);
+  if (mqtt.connected()) {
+
+  bool success = mqtt.publish(TOPIC, (const uint8_t*)buf, n);
+
+  if (success) {
+    Serial.print("MQTT PUBLISHED: ");
+    Serial.println(buf);
+  } else {
+    Serial.println("MQTT PUBLISH FAILED!");
+  }
+
+} else {
+  Serial.println("MQTT disconnected. Message not published.");
+}                   // also show it on screen
+}
+
 void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
@@ -63,6 +165,22 @@ void setup() {
   tempSensor.requestTemperatures();
   startMs = millis();
   Serial.println("Learning baselines for 10 s (rain dry, board still)...");
+
+// Start Wi-Fi connection once
+WiFi.mode(WIFI_STA);
+WiFi.setAutoReconnect(true);
+WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+lastWifiAttemptMs = millis();
+
+// Configure MQTT
+mqtt.setServer(BROKER, PORT);
+mqtt.setKeepAlive(30);
+
+// Increase MQTT packet buffer to accommodate JSON messages
+mqtt.setBufferSize(512);
+// Synchronize clock
+configTime(0, 0, "pool.ntp.org");       // real clock, UTC
 }
 
 void loop() {
@@ -106,11 +224,22 @@ void loop() {
   bool rainEl = rHits >= RAIN_NEED;
   bool vibEl  = vHits >= VIB_NEED;
   bool tempEl = tempC > tempBase + TEMP_RISE;
-  int vibScaled = (int)constrain(vibPeak / 1.5 * 4095.0, 0, 4095);
+    int vibScaled = (int)constrain(vibPeak / 1.5 * 4095.0, 0, 4095);
+  bool anyEl = rainEl || vibEl || tempEl || button;
 
-  Serial.print("vib="); Serial.print(vibScaled);  Serial.print(vibEl ? "[E] " : "[ ] ");
-  Serial.print("temp="); Serial.print(tempC, 1); Serial.print(tempEl ? "[E] " : "[ ] ");
-  Serial.print("rain="); Serial.print(rainMed);  Serial.print(rainEl ? "[E] " : "[ ] ");
-  Serial.print("button="); Serial.println(button ? "PRESSED" : "no");
+  connectWifi();
+connectMqtt();
+
+if (mqtt.connected()) {
+  mqtt.loop();
+}
+
+  if (anyEl && millis() - lastSendMs >= 1000) {          // reading every 1 s
+    lastSendMs = millis();
+    publishMessage("reading", vibScaled, tempC, rainMed, vibEl, tempEl, rainEl, button);
+  } else if (!anyEl && millis() - lastBeatMs >= 30000) { // heartbeat every 30 s
+    lastBeatMs = millis();
+    publishMessage("heartbeat", vibScaled, tempC, rainMed, vibEl, tempEl, rainEl, button);
+  }
   delay(50);
 }

@@ -1,0 +1,6 @@
+[
+  {"zone":"zone1","stage":0,"baseline_stage":0,"elevated_types":[],"score":0,"last_seen_ts":1760000000,"silent":false,"simulated":false,"override":null},
+  {"zone":"zone2","stage":1,"baseline_stage":3,"elevated_types":["rain"],"score":20,"last_seen_ts":1760000000,"silent":false,"simulated":true,"override":null},
+  {"zone":"zone3","stage":2,"baseline_stage":3,"elevated_types":["vibration"],"score":40,"last_seen_ts":1760000000,"silent":false,"simulated":true,"override":null},
+  {"zone":"zone4","stage":3,"baseline_stage":3,"elevated_types":["rain","vibration"],"score":60,"last_seen_ts":1760000000,"silent":false,"simulated":true,"override":null}
+]
