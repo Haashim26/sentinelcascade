@@ -245,9 +245,9 @@ export default function App() {
     return (await getJson('/events.json')).map((e) => ({ ...e, ts: t - e.ago }))
   }, DEMO ? 1000 : 3000)
   const alerts = usePoll(() => getJson(ALERT + '/alerts?limit=100'), 3000, !!ALERT)
-  const engine = usePoll(() => getJson(ENGINE + '/health'), 10000, !DEMO)
-  const ingestion = usePoll(async () => ({ ...(await getJson(INGESTION + '/health')), ...(await getJson(INGESTION + '/stats')) }), 5000, !!INGESTION)
-  const alertHealth = usePoll(() => getJson(ALERT + '/health'), 10000, !!ALERT)
+  const engine = usePoll(() => getJson(ENGINE + '/info'), 10000, !DEMO)
+  const ingestion = usePoll(async () => ({ ...(await getJson(INGESTION + '/info')), ...(await getJson(INGESTION + '/stats')) }), 5000, !!INGESTION)
+  const alertHealth = usePoll(() => getJson(ALERT + '/info'), 10000, !!ALERT)
 
   // most urgent first, then by name; zones without data go last
   const ids = [...new Set([...ZONE_IDS, ...zones.map((z) => z.zone)])]

@@ -106,6 +106,7 @@ class Override(BaseModel):
 
 
 @app.get("/health")
+@app.get("/info")  # same answer; some browser blockers block the path /health
 def health():
     return {"status": "running", "service": "SentinelCascade Decision Engine", "zones": len(engine.zones),
             "alerts": bool(ALERT_URL), "events_db": bool(DATABASE_URL)}

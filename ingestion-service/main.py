@@ -32,6 +32,7 @@ def shutdown_event():
 
 
 @app.get("/health")
+@app.get("/info")  # same answer; some browser blockers block the path /health
 def health():
     mqtt_connected = (
         mqtt_client is not None

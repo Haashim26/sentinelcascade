@@ -76,6 +76,7 @@ class Alert(BaseModel):
 
 @app.get("/")
 @app.get("/health")
+@app.get("/info")  # same answer; some browser blockers block the path /health
 def health():
     return {"status": "running", "service": "SentinelCascade Alert Service", "dry_run": DRY_RUN,
             "database": store.status(), "sms": senders.sms_ready(), "telegram": senders.telegram_ready(),
