@@ -6,6 +6,14 @@ Staged-confidence emergency alert system. Instead of firing a wide-area alert on
 
 ESP32 and simulator -> MQTT broker -> **ingestion service (Part A)** -> **decision engine (Part B)** -> **alert service and dashboard (Part C)**
 
+## Status
+
+Working without the hardware: MQTT > ingestion > decision engine > dashboard and email alerts.
+Zones 2 to 4 are simulated. Dashboard: https://sentinelcascade.vercel.app. Setup: `docs/SETUP.md`.
+
+Not done: offline buffering on the ESP32. The MQTT broker is public, so this is a prototype.
+The original team plan below says SMS (Twilio); alerts are now sent by email.
+
 ## Team and ownership
 
 | Part | Owner | Folders | Cloud service |

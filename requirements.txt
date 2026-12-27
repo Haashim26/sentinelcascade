@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+requests
+python-dotenv
+paho-mqtt
+psycopg2-binary
+redis
