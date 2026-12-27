@@ -303,7 +303,7 @@ function Health({ ingestion, engine, alert, now }) {
       ['Invalid', d.invalid], ['Forwarded', d.forwarded], ['Failed', d.failed],
       ...Object.entries(d.last_message_ts || {}).sort().map(([z, t]) => ['Last from ' + zoneName(z), ago(t, now)])]],
     ['Decision engine', ENGINE, engine, (d) => [['Zones', d.zones], ['Alert service linked', d.alerts ? 'yes' : 'no'], ['Event database', d.events_db ? 'on' : 'off']]],
-    ['Alert service', ALERT, alert, (d) => [['Mode', d.dry_run ? 'dry run' : 'sending'], ['SMS', d.sms ? 'set up' : 'not set up'],
+    ['Alert service', ALERT, alert, (d) => [['Mode', d.dry_run ? 'dry run' : 'sending'], ['Email', d.email ? 'set up' : 'not set up'], ['SMS', d.sms ? 'set up' : 'not set up'],
       ['Telegram', d.telegram ? 'set up' : 'not set up'], ['Database', d.database]]],
   ]
   return (
