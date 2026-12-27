@@ -34,6 +34,7 @@ def recipients(stage):
     groups = ["OFFICIAL"] if stage == 2 else ["OFFICIAL", "RESIDENT"]
     out = []
     for g in groups:
+        out += [("email", a) for a in env_list(g + "_EMAILS")] if senders.email_ready() else []
         out += [("sms", n) for n in env_list(g + "_NUMBERS")] if senders.sms_ready() else []
         out += [("telegram", c) for c in env_list("TELEGRAM_%s_CHAT_IDS" % g)] if senders.telegram_ready() else []
     return list(dict.fromkeys(out))          # a person in both groups gets one message
@@ -44,7 +45,7 @@ def deliver(alert_id, stage, message):
     if DRY_RUN:
         # in dry run, show who *would* get it even if no provider is configured yet
         groups = ["OFFICIAL"] if stage == 2 else ["OFFICIAL", "RESIDENT"]
-        count = len({n for g in groups for n in env_list(g + "_NUMBERS") + env_list("TELEGRAM_%s_CHAT_IDS" % g)})
+        count = len({n for g in groups for n in env_list(g + "_NUMBERS") + env_list(g + "_EMAILS") + env_list("TELEGRAM_%s_CHAT_IDS" % g)})
         log.info("DRY RUN alert %s (stage %s) to %d recipients: %s", alert_id, stage, count, message)
         store.finish(alert_id, "dry_run", count, 0, "")
         return
@@ -79,7 +80,7 @@ class Alert(BaseModel):
 @app.get("/info")  # same answer; some browser blockers block the path /health
 def health():
     return {"status": "running", "service": "SentinelCascade Alert Service", "dry_run": DRY_RUN,
-            "database": store.status(), "sms": senders.sms_ready(), "telegram": senders.telegram_ready(),
+            "database": store.status(), "email": senders.email_ready(), "sms": senders.sms_ready(), "telegram": senders.telegram_ready(),
             "protected": bool(ALERT_API_KEY)}
 
 

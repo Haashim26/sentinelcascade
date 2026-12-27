@@ -52,14 +52,21 @@ def test_broken_database_still_accepts(monkeypatch):
     assert post(8).status_code == 200
     assert c.get("/alerts").json()[0]["ts"] == 8
 
-def test_sms_goes_through_textbee_when_key_is_set(monkeypatch):
-    monkeypatch.setenv("TEXTBEE_API_KEY", "tb-key")
+def test_email_goes_through_brevo(monkeypatch):
+    monkeypatch.setattr(main, "DRY_RUN", False)
+    monkeypatch.setenv("BREVO_API_KEY", "bk")
+    monkeypatch.setenv("EMAIL_FROM", "from@example.com")
+    monkeypatch.setenv("OFFICIAL_EMAILS", "officer@example.com")
+    for k in ("TWILIO_ACCOUNT_SID", "TELEGRAM_BOT_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
     calls = []
     class Ok: ok = True
     monkeypatch.setattr(senders.requests, "post", lambda url, **kw: calls.append((url, kw)) or Ok())
-    assert senders.sms_ready()
-    senders.send("sms", "+910000000000", "hello")
+    post(9, 2)
     url, kw = calls[0]
-    assert url == "https://api.textbee.dev/api/v1/gateway/send-sms"
-    assert kw["headers"] == {"x-api-key": "tb-key"}
-    assert kw["json"] == {"recipients": ["+910000000000"], "message": "hello"}
+    assert url == "https://api.brevo.com/v3/smtp/email" and kw["headers"] == {"api-key": "bk"}
+    assert kw["json"]["to"] == [{"email": "officer@example.com"}] and kw["json"]["textContent"] == "test"
+    assert (newest()["status"], newest()["sent"]) == ("sent", 1)
+
+def test_email_is_masked():
+    assert senders.mask("officer@example.com") == "of***@example.com"
