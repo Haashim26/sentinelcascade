@@ -13,7 +13,7 @@ Run the tests: `python -m pytest -q`
 
 Deploy on Render (free)
 - Root Directory `backend`, Build `pip install -r requirements.txt`, Start `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- Environment: ALERT_URL (alert service base URL), optional DATABASE_URL
+- Environment: ALERT_URL (alert service base URL), optional DATABASE_URL (event archive) and REDIS_URL (keeps state over restarts)
 - In the ingestion service set ENGINE_URL to `https://<this-service>.onrender.com/ingest`
 
 Rules as implemented

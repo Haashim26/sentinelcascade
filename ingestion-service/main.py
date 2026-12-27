@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mqtt_client import start_mqtt, stop_mqtt
 from stats import get_stats
+from database import supabase
 app = FastAPI(
     title="SentinelCascade Ingestion Service",
     description="Receives, validates and stores MQTT sensor messages",
@@ -42,6 +43,7 @@ def health():
     return {
         "status": "running",
         "mqtt_connected": mqtt_connected,
+        "database": "set up" if supabase else "off",
         "service": "SentinelCascade Ingestion Service"
     }
 

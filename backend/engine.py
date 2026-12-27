@@ -1,7 +1,7 @@
 """SentinelCascade decision engines (pure Python, no web code).
 Time is always passed in (unix seconds), so the logic is deterministic and testable.
 Rules follow docs/CONTRACT.md exactly."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, asdict
 
 SUSTAINED_SECONDS = 10
 DECAY_SECONDS = 15
@@ -93,6 +93,24 @@ class Engine:
             z.last_change_ts = now
         z.score = self._score(z)
         return out
+
+    def dump(self, now):
+        """Everything needed to carry on after a restart, as plain JSON data."""
+        zones = [dict(asdict(z), elevated=sorted(z.elevated)) for z in self.zones.values()]
+        return {"saved_at": now, "next_id": self._next_id, "zones": zones, "events": self.events[-500:]}
+
+    def load(self, data, now):
+        """Restore a dump(). If it is old, the history is kept but live readings are dropped,
+        so a restart can never raise a fresh alarm from stale data."""
+        stale = now - data["saved_at"] >= SILENCE_SECONDS
+        self.events, self._next_id = list(data["events"]), data["next_id"]
+        self.zones = {}
+        for d in data["zones"]:
+            z = Zone(**dict(d, elevated=set(d["elevated"])))
+            if stale:
+                z.stage = z.baseline_stage = z.score = 0
+                z.since, z.elevated, z.button, z.silent, z.override = {}, set(), False, False, None
+            self.zones[z.zone] = z
 
     def process(self, msg):
         """Handle one validated message. Returns the list of new events."""

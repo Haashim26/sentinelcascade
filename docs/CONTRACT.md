@@ -1,5 +1,7 @@
 # SentinelCascade Shared Contract
 
+Change since this was agreed: where it says SMS, the alert service now sends email.
+
 This is the single source of truth for how the three parts talk to each other. All three teammates must follow it exactly. If anything needs to change, agree it together first, update this file, and tell everyone to update their Claude chats.
 
 ```text

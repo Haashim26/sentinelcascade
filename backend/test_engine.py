@@ -76,3 +76,22 @@ def test_override_escalate_suppress_clear():
 def test_sustained_resets_when_sensor_drops():
     e = run(Engine(), [msg(T0 + s, vib=True) for s in range(8)] + [msg(T0 + 8)] + [msg(T0 + 9 + s, vib=True) for s in range(8)], T0 + 17)
     assert max(ev["to_stage"] for ev in e.events if ev["engine"] == "staged") == 1
+
+
+def saved(e, now):
+    import json
+    return json.loads(json.dumps(e.dump(now)))
+
+def test_quick_restart_keeps_alarm_without_repeating_it():
+    e = run(Engine(), [msg(T0 + s, vib=True, rain=True) for s in range(12)], T0 + 11)
+    new = Engine(); new.load(saved(e, T0 + 11), T0 + 20)
+    assert z(new).stage == 3 and new.events == e.events
+    assert new.tick(T0 + 20) == []                       # no second alert
+    assert new.process(msg(T0 + 21, vib=True, rain=True)) == []
+
+def test_old_state_keeps_history_but_raises_no_alarm():
+    e = run(Engine(), [msg(T0 + s, vib=True) for s in range(12)], T0 + 11)
+    e.set_override("zone2", "escalate", T0 + 11)
+    new = Engine(); new.load(saved(e, T0 + 11), T0 + 3600)
+    assert new.tick(T0 + 3600) == [] and z(new).stage == 0 and z(new).override is None
+    assert new.events == e.events

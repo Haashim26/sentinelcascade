@@ -5,23 +5,19 @@ Order matters: alert service, engine, ingestion, dashboard. Never commit keys; t
 ## 0. Push the code
 Unzip the delivered project over your clone, check `git status`, then commit and push.
 
-## 1. Alert messages (Telegram, free)
-Twilio's free trial only sends its own pre-written SMS templates, so it cannot send this project's alert text.
-Telegram can.
-1. In Telegram, message @BotFather, send `/newbot`, and keep the token private.
-2. Each official and resident opens your bot and presses **Start**.
-3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` yourself and note each `chat.id`.
-
-For real SMS you need an upgraded (paid) Twilio account; fill the TWILIO_ and *_NUMBERS variables instead.
+## 1. Alert messages (email, free)
+1. Create a free account at brevo.com (300 emails a day).
+2. Add and verify a sender address (Senders, domains, IPs).
+3. SMTP & API > API keys > Generate. Give it Transactional email = All. Keep the key private.
+Telegram and Twilio SMS also work if their variables are set (see `alert-service/.env.example`).
+Twilio's free trial cannot send custom text.
 
 ## 2. Alert service (Render, New > Web Service)
 - Root Directory `alert-service`
 - Build `pip install -r requirements.txt`
 - Start `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- Environment: `DRY_RUN=true`, `ALERT_API_KEY=<long random text>`, `TELEGRAM_BOT_TOKEN`,
-  `TELEGRAM_OFFICIAL_CHAT_IDS`, `TELEGRAM_RESIDENT_CHAT_IDS` (comma separated)
-- Optional log that survives restarts: run `alert-service/schema.sql` in Supabase, set `DATABASE_URL`
-  to the **Session pooler** connection string.
+- Environment: `ALERT_API_KEY=<long random text>`, `BREVO_API_KEY`, `EMAIL_FROM` (the verified sender),
+  `OFFICIAL_EMAILS`, `RESIDENT_EMAILS` (comma separated), `DRY_RUN` (`false` to really send)
 
 ## 3. Decision engine (Render)
 If it is on your teammate's Render account, create your own: Root Directory `backend`, same build and start commands.
@@ -36,14 +32,24 @@ Set `ENGINE_URL=<engine URL>/ingest` (the `/ingest` is needed) and redeploy so t
 - Environment: `VITE_ENGINE_URL`, `VITE_INGESTION_URL`, `VITE_ALERT_URL` (the three Render URLs)
 - Redeploy after changing any of them: they are fixed at build time.
 
-## 6. Keep free services awake
-Add an UptimeRobot monitor on `/health` for all three Render services. A restart clears the engine's zones and events.
+## 6. History that survives restarts (free)
+1. Supabase > SQL Editor: run `docs/supabase.sql`.
+2. Supabase > Connect > **Session pooler**: copy the connection string and put your database password in it.
+   Set it as `DATABASE_URL` on both the alert service and the decision engine.
+3. upstash.com > create a free Redis database > copy the `rediss://` URL.
+   Set it as `REDIS_URL` on the decision engine. This keeps zone stages and the timeline.
+4. Check `/info` on both: `database`, `events_db` and `redis` should not say `off` or `error`.
+
+If the engine was down for 90 seconds or more, it keeps the history but starts every zone at Normal,
+so old readings cannot raise a new alert.
+
+Free Render services sleep when idle: open the dashboard a few minutes before a demo.
 
 ## 7. Demo without the ESP32
     cd simulator
     pip install -r ../backend/requirements.txt
     python simulator.py --mode mqtt --n 9 --seed 5 --gap 30
-Watch the dashboard. When the dry-run entries look right, set `DRY_RUN=false` on the alert service.
+Watch the dashboard. With `DRY_RUN=false` the alerts arrive by email.
 zone1 is the real node's slot, so it stays empty; the Escalate button on it shows an officer override.
 
 ## Run everything on your laptop
