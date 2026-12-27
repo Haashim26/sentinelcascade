@@ -1,10 +1,10 @@
-"""Delivery channels: Twilio SMS and Telegram. Both use plain HTTPS, no SDK needed."""
+"""Delivery channels: SMS (textbee Android phone, or Twilio) and Telegram. All use plain HTTPS, no SDK needed."""
 import os
 import requests
 
 
 def sms_ready():
-    return all(os.getenv(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"))
+    return bool(os.getenv("TEXTBEE_API_KEY")) or all(os.getenv(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"))
 
 
 def telegram_ready():
@@ -18,7 +18,12 @@ def mask(address):
 def send(channel, address, text):
     """Send one message. Raises RuntimeError with the provider's reason (never the token)."""
     try:
-        if channel == "sms":
+        if channel == "sms" and os.getenv("TEXTBEE_API_KEY"):
+            # the linked Android phone sends it from its own SIM; success means "handed to the phone"
+            r = requests.post("https://api.textbee.dev/api/v1/gateway/send-sms", timeout=15,
+                              headers={"x-api-key": os.getenv("TEXTBEE_API_KEY")},
+                              json={"recipients": [address], "message": text})
+        elif channel == "sms":
             sid = os.getenv("TWILIO_ACCOUNT_SID")
             r = requests.post("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json" % sid,
                               auth=(sid, os.getenv("TWILIO_AUTH_TOKEN")), timeout=15,
@@ -31,7 +36,7 @@ def send(channel, address, text):
     if not r.ok:
         try:
             body = r.json()
-            reason = body.get("message") or body.get("description")
+            reason = body.get("message") or body.get("description") or body.get("error")
         except ValueError:
             reason = None
         raise RuntimeError("HTTP %s %s" % (r.status_code, reason or ""))

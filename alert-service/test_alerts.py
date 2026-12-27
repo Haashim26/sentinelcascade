@@ -51,3 +51,15 @@ def test_broken_database_still_accepts(monkeypatch):
     monkeypatch.setattr(main.store, "url", "postgresql://u:p@127.0.0.1:1/x")
     assert post(8).status_code == 200
     assert c.get("/alerts").json()[0]["ts"] == 8
+
+def test_sms_goes_through_textbee_when_key_is_set(monkeypatch):
+    monkeypatch.setenv("TEXTBEE_API_KEY", "tb-key")
+    calls = []
+    class Ok: ok = True
+    monkeypatch.setattr(senders.requests, "post", lambda url, **kw: calls.append((url, kw)) or Ok())
+    assert senders.sms_ready()
+    senders.send("sms", "+910000000000", "hello")
+    url, kw = calls[0]
+    assert url == "https://api.textbee.dev/api/v1/gateway/send-sms"
+    assert kw["headers"] == {"x-api-key": "tb-key"}
+    assert kw["json"] == {"recipients": ["+910000000000"], "message": "hello"}
