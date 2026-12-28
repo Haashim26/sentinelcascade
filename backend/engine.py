@@ -139,7 +139,7 @@ class Engine:
         """Call about once a second: silence detection and decay. Returns new events."""
         out = []
         for z in self.zones.values():
-            if not z.silent and z.stage >= 1 and now - z.last_ts >= SILENCE_SECONDS:
+            if z.heard and not z.silent and z.stage >= 1 and now - z.last_ts >= SILENCE_SECONDS:
                 z.silent = True
             out += self._apply(z, now)
         return out
